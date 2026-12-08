@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Removed
+
+- The GTA VI countdown, now that the game is out: `!vi` (alias `gta6`, `-e` for Ecuador's midnight), the card it drew (`services/gta_card.py`), the messages it sent on its own (`services/gta_countdown.py`, `countdown_states`) and the Instagram story published with each of them (`services/instagram.py`). Their settings go too (`GTA_ARTWORK_DIR`, `GTA_COVER_FILE`, `INSTAGRAM_*`, `IMGBB_API_KEY`); an `.env` that still has them starts fine, they are ignored. So does the image a proactive alert could carry (`pending_alerts.image`), which only the countdown used. The tables and the column stay in existing databases, unused.
+
 ## [1.1.0] - 4 Nov 2026
 
 ### Added

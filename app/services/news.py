@@ -4,14 +4,13 @@ A release note is written by hand, in Spanish, for the group to read: the CHANGE
 long, and nobody in a chat wants to read that one commit by commit. The entry ships in the same commit as the
 feature it announces, so what is said and what was built cannot drift apart.
 
-Nothing is scheduled: like the reminders and the countdown, each poll the bots make for pending alerts queues
+Nothing is scheduled: like the reminders, each poll the bots make for pending alerts queues
 whatever is new (routers/alerts.py). What is remembered is the id of the newest entry already queued
 (`news_states`), not when it went out, so a restart announces what the file gained and never the same thing twice.
 
 The first run on a machine announces **nothing**: with no row there is no way to tell an entry that was missed from
 the whole history of the file, and nobody wants every release note at once the first time this starts. It writes
-down where the file stands, and what is added after that is the first thing announced -- the same rule the
-countdown follows.
+down where the file stands, and what is added after that is the first thing announced.
 """
 
 import logging

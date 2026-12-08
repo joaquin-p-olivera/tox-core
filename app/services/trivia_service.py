@@ -3,7 +3,7 @@
 A round that ends while the chat was playing (somebody won, or the time ran out with at least one answer in)
 is followed by the next question on its own; a round nobody answered ends the streak, so a chat that went quiet
 is left alone. A win chains inside the very reply that announces it, while a timeout has nobody typing to answer
-to: `queue_due` turns it into PendingAlerts on the bots' own poll, the way reminders and the GTA countdown do.
+to: `queue_due` turns it into PendingAlerts on the bots' own poll, the way reminders do.
 """
 
 import random
