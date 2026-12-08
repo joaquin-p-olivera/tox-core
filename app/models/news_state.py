@@ -8,8 +8,7 @@ from ..utils import utcnow
 
 
 class NewsState(Base):
-    """Which release note was the last one announced (services/news.py). One row, same idea as CountdownState: what
-    is remembered is the entry already sent, not when it was sent, so a restart announces what is new and nothing
+    """Which release note was the last one announced (services/news.py). One row: what is remembered is the entry already sent, not when it was sent, so a restart announces what is new and nothing
     twice. An empty table means this machine has never announced anything, which is deliberately not the same as
     "announce everything": the first run writes down where the file stands and sends nothing."""
 

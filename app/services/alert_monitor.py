@@ -41,8 +41,8 @@ def check_local(name: str, catalog: service_control.Catalog, timeout: int) -> tu
 
 
 def destinations(settings: Settings) -> list[tuple[str, str]]:
-    """(platform, chat_id) of every chat proactive messages go to. Shared with the countdown, which is meant to
-    reach the same groups as the alerts."""
+    """(platform, chat_id) of every chat proactive messages go to. Shared with the release notes and the trivia,
+    which are meant to reach the same groups as the alerts."""
     return ([("whatsapp", jid) for jid in settings.alert_whatsapp_group_jids] +
             [("telegram", chat_id) for chat_id in settings.alert_telegram_chat_ids])
 

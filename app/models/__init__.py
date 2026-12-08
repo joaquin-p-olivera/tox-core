@@ -8,7 +8,6 @@ from .chat_context_source import ChatContextSource
 from .chat_setting import ChatSetting
 from .chat_user import ChatUser
 from .claude_query import ClaudeQuery
-from .countdown_state import CountdownState
 from .history_chat import HistoryChat
 from .host_sample import HostSample
 from .last_audio import LastAudio
@@ -23,6 +22,6 @@ from .trivia_chain import TriviaChain
 from .trivia_round import TriviaAttempt, TriviaRound
 
 __all__ = [
-    "AfkUser", "AlertState", "Birthday", "BlacklistedUser", "CensoredUser", "ChatAlias", "ChatContextSource", "ChatSetting", "ChatUser", "ClaudeQuery", "CountdownState", "HistoryChat", "HostSample", "LastAudio", "MutedUser", "NewsState", "PendingAlert", "PendingBan", "PersonNote", "Reminder", "Score",
+    "AfkUser", "AlertState", "Birthday", "BlacklistedUser", "CensoredUser", "ChatAlias", "ChatContextSource", "ChatSetting", "ChatUser", "ClaudeQuery", "HistoryChat", "HostSample", "LastAudio", "MutedUser", "NewsState", "PendingAlert", "PendingBan", "PersonNote", "Reminder", "Score",
     "TriviaAttempt", "TriviaChain", "TriviaRound",
 ]
