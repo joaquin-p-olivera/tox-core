@@ -1,9 +1,12 @@
+import base64
+import io
 import json
 import pathlib
 import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from PIL import Image
 
 from app.commands import claude as claude_command
 from app.services import chat_history, claude_runner, discretion, jobs
@@ -27,15 +30,17 @@ def fake_claude(settings, tmp_path, monkeypatch):
     object.__setattr__(settings, "CLAUDE_MEMORY", False)
     jobs.clear()
     claude_runner.forget_sessions()
-    seen = {"prompts": [], "answer": "Listo."}
+    seen = {"prompts": [], "photos": [], "answer": "Listo."}
 
-    def reply(question, *_):
+    def reply(question, photos=()):
         seen["prompts"].append(question)
+        seen["photos"].append(list(photos))
         return claude_runner.ClaudeResult(seen["answer"], None, 0.01)
 
-    monkeypatch.setattr(claude_runner, "execute", lambda question, session, settings_, tone=None, **k: reply(question))
-    monkeypatch.setattr(claude_runner, "execute_public",
-                        lambda question, settings_, tone=None, learn=False, **k: reply(question))
+    monkeypatch.setattr(claude_runner, "execute", lambda question, session, settings_, tone=None, learn=False,
+                        photos=(), **k: reply(question, photos))
+    monkeypatch.setattr(claude_runner, "execute_public", lambda question, settings_, tone=None, learn=False,
+                        photos=(), **k: reply(question, photos))
     return seen
 
 
@@ -63,11 +68,11 @@ def answer(client, text, **kwargs):
     return wait(client, reply["job"])[0]
 
 
-def save(client, number, sender, name, text):
+def save(client, number, sender, name, text, **extra):
     sent = datetime.now(timezone.utc) - timedelta(minutes=10 - number)
     response = client.post("/api/v1/history", headers=HEADERS, json={"platform": "whatsapp", "messages": [
         {"chat_id": CHAT, "message_id": f"m{number}", "sender_id": sender, "sender_name": name, "text": text,
-         "sent_at": sent.isoformat()}]})
+         "sent_at": sent.isoformat(), **extra}]})
     assert response.status_code == 200, response.text
 
 
@@ -464,3 +469,37 @@ def test_a_remark_of_its_own_plays_the_same_dice(client, fake_claude, always_but
 
     prompt = fake_claude["prompts"][0]
     assert "De qué va: Amigos de la facultad" in prompt and "- Bob:" not in prompt
+
+
+def picture(size=(2000, 1000)) -> str:
+    buffer = io.BytesIO()
+    Image.new("RGB", size, "red").save(buffer, format="JPEG")
+    return base64.b64encode(buffer.getvalue()).decode()
+
+
+def test_photos_go_numbered_like_their_line_are_kept_by_count_and_never_reach_the_full_access_mode(
+        client, fake_claude, settings, monkeypatch):
+    post(client, "!h -on", **{"user_id": "admin1@lid", "name": "Owner", "admin": True})
+    save(client, 1, "u2", "Bob", "", media="photo", photo=picture())
+    save(client, 2, "u3", "Carla", "Nooo me la contes", reply_to="m1")
+    save(client, 3, "u3", "Carla", "", media="audio")
+    answer(client, "!claude qué es?")
+    prompt, photos = fake_claude["prompts"][-1], fake_claude["photos"][-1]
+    assert "Bob: [foto #1]" in prompt and "Carla: (respondiendo a Bob: «[foto #1]») Nooo me la contes" in prompt
+    assert "Carla: [audio]" in prompt
+    ((label, data),) = photos
+    assert label.startswith("foto #1: la mandó Bob") and max(Image.open(io.BytesIO(data)).size) == 1024
+
+    # The picture a question replies to goes as well, but not twice, and none at all for the full-access mode
+    answer(client, "!claude y esto?", quoted={"text": "", "user_id": "u2", "message_id": "m1"}, image=picture())
+    assert [label[:9] for label, _ in fake_claude["photos"][-1]] == ["imagen #1"]
+    answer(client, "!claude y esto?", user_id="admin1@lid", name="Owner", admin=True, image=picture())
+    assert fake_claude["photos"][-1] == []
+
+    # Kept while it is among the latest messages of the chat, however old: then it is gone
+    key = f"whatsapp:{CHAT}"
+    monkeypatch.setattr(chat_history, "KEEP_PHOTOS_FOR", chat_history.count(settings, key) + 1)
+    save(client, 4, "u2", "Bob", "uno")
+    assert chat_history.photo(settings, key, "m1") is not None
+    save(client, 5, "u2", "Bob", "dos")
+    assert chat_history.photo(settings, key, "m1") is None

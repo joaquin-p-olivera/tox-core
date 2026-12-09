@@ -233,6 +233,7 @@ def ask_claude(ctx: CommandContext) -> str | Reply | None:
             # The chat's own length (!config largo), and only for the chat mode: how much a work tool may report
             # is not something a group gets to set from inside the group.
             limit=None if full_access else _setting(ctx, "CLAUDE_PUBLIC_MAX_ANSWER_CHARS"),
+            photos=context.photos,
         )
     except claude_runner.Busy:
         jobs.discard(job_id)
@@ -313,7 +314,8 @@ def interject(ctx: CommandContext) -> Reply | None:
         claude_runner.start(message.chat_key, context.interjection(), False, settings, on_done=done,
                             full_access=False, tone=_setting(ctx, "CLAUDE_TONE"), learn=learning,
                             limit=_setting(ctx, "CLAUDE_PUBLIC_MAX_ANSWER_CHARS"),
-                            refine=lambda raw: _learn(context, message, settings, raw, learning=learning))
+                            refine=lambda raw: _learn(context, message, settings, raw, learning=learning),
+                            photos=context.photos)
     except claude_runner.Busy:
         jobs.discard(job_id)
         return None

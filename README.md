@@ -746,6 +746,10 @@ hourly pools so a busy group can't use up the admins' questions.
   the last digits of their id), the **message the command replies to** (`quoted` on `POST /api/v1/messages`, with who wrote it), and, only for the no-access
   mode and only in chats where the owner turned the history on (`!h -on`), the **latest `CLAUDE_CONTEXT_MESSAGES` messages of the last `CLAUDE_CONTEXT_HOURS`
   hours** (150 / 12, never more than `CLAUDE_CONTEXT_MAX_CHARS` characters, the oldest go first; `0` messages = none). With the history off nothing saved is read.
+  Photos, stickers, videos and voice notes show up there as `[foto]`, `[sticker]`... and a reply says what it answers. **Claude sees photos too**: the
+  latest `CLAUDE_CONTEXT_PHOTOS` (3) kept in that history, whatever their age, go as images numbered like their `[foto #1]` line, plus the picture a question
+  carries or replies to (any chat; never in the admins' full-access mode, since a picture can carry written instructions like any message). Each is shrunk to 1024 px (~1000 tokens). The history keeps a photo while its message is among the latest 200
+  of the chat (the most `CLAUDE_CONTEXT_MESSAGES` can be), so a chat that picks up again hours later still has it.
   Everything is handed over as data, and the prompts say so. Claude can address and tag people: `@Name` in the answer becomes a real mention (only members
   in the chat now, never a muted one, at most 5).
 - **One memory per chat, whoever asks.** While the history of a chat is on, every `!claude` exchange (what was typed and the answer that went to the chat,
