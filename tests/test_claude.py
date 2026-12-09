@@ -24,7 +24,7 @@ def isolated(settings, tmp_path, monkeypatch):
     jobs.clear()
     calls = []
 
-    def fake_execute(question, session_id, settings_, tone=None, learn=False):
+    def fake_execute(question, session_id, settings_, tone=None, learn=False, **k):
         calls.append((question, session_id))
         return claude_runner.ClaudeResult("Todo bien.", "session-1", 0.12)
 
@@ -86,7 +86,7 @@ def test_admin_questions_go_one_by_one_and_the_next_waits_its_turn(client, monke
     release = threading.Event()
     order = []
 
-    def slow(question, session_id, settings_, tone=None, learn=False):
+    def slow(question, session_id, settings_, tone=None, learn=False, **k):
         order.append(question)
         release.wait(5)
         return claude_runner.ClaudeResult("ok", None, None)
@@ -189,7 +189,7 @@ def test_the_chat_answers_are_shorter_than_the_admins_and_each_mode_asks_for_its
 
     asked = []
     monkeypatch.setattr(claude_runner, "_chat_only",
-                        lambda question, prompt, budget, timeout, s: asked.append(prompt)
+                        lambda question, prompt, budget, timeout, s, **k: asked.append(prompt)
                         or claude_runner.ClaudeResult("x" * 400, None, None))
     monkeypatch.setattr(claude_runner, "execute", lambda *a, **k: claude_runner.ClaudeResult("x" * 400, None, None))
 
@@ -207,7 +207,7 @@ def test_a_chat_that_asked_for_shorter_answers_gets_them(client, db_session, mon
     chat_config.set_value(db_session, "whatsapp:g1", "CLAUDE_PUBLIC_MAX_ANSWER_CHARS", "90", "whatsapp:admin1@lid")
     asked = []
     monkeypatch.setattr(claude_runner, "_chat_only",
-                        lambda question, prompt, budget, timeout, s: asked.append(prompt)
+                        lambda question, prompt, budget, timeout, s, **k: asked.append(prompt)
                         or claude_runner.ClaudeResult("y" * 300, None, None))
     (reply,) = raw(client, "!claude algo", **PERSON)
     assert len(wait_done(client, reply["job"])[0]["text"]) == 90 and "Nunca pases de 90" in asked[0]

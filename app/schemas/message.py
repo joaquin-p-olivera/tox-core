@@ -30,6 +30,8 @@ class QuotedMessage(BaseModel):
     user_id: str | None = Field(default=None, description="Who wrote it, in the same form as the senders' ids.")
     user_name: str | None = None
     is_bot: bool = Field(default=False, description="True when the bot itself wrote it.")
+    message_id: str | None = Field(default=None, max_length=200,
+                                   description="The platform's id of it: finds its photo in the saved history.")
 
 
 class IncomingMessage(BaseModel):
@@ -81,7 +83,7 @@ class IncomingMessage(BaseModel):
         default=None,
         max_length=8_000_000,
         description="Base64 of the picture (or sticker) the message carries or replies to, when there is one "
-        "(WhatsApp). Only commands that work on a picture (!sticker, !foto) read it.",
+        "(WhatsApp). Read by the commands that work on a picture (!sticker, !foto) and shown to Claude (!claude).",
     )
 
     @property

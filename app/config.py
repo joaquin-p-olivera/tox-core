@@ -116,6 +116,10 @@ class Settings(BaseSettings):
     CLAUDE_CONTEXT_MESSAGES: int = Field(default=150, ge=0, le=200)
     CLAUDE_CONTEXT_MAX_CHARS: int = Field(default=20_000, ge=1000, le=100_000)  # ~5000 tokens; the oldest go first
     CLAUDE_CONTEXT_HOURS: int = Field(default=12, ge=1, le=168)
+    # How many of the photos kept in that history Claude also gets to see, the latest ones (0 = none): about a thousand
+    # tokens each (services/photos.py). Picked among those CLAUDE_CONTEXT_MESSAGES but whatever their age, and on top
+    # of the picture a question carries or replies to, which always goes (any chat, any mode).
+    CLAUDE_CONTEXT_PHOTOS: int = Field(default=3, ge=0, le=10)
     # A chat may also be told what was said in ANOTHER one (models/chat_context_source.py, by hand in the database):
     # how many of its latest messages go, and how much room they get. Only when the question names that source, so
     # most answers never see them. The same CLAUDE_CONTEXT_HOURS bounds how far back they are read.

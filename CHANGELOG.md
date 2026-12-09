@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Claude sees photos. The saved history (`!h`) now keeps what kind of media a message carried and which message it replies to, so a photo with no caption is a `[foto]` line instead of nothing and a reply reads `(respondiendo a Ana: «...»)`: without them Tox read "no me la cuentes" with no photo before it and made up a story. Photos themselves are kept too, shrunk to 1024 px (`services/photos.py`, a `photos` table in the history file), while their message is among the latest 200 of the chat: by count, not by time, so a chat that picks up again after hours still has the photo it was talking about. The latest `CLAUDE_CONTEXT_PHOTOS` (3) go with every question and remark of the no-access mode, numbered like their `[foto #1]` line, and so does the picture a question carries or replies to, in any chat. The admins' full-access mode gets none: a picture can carry written instructions like any message, and that mode never receives what other people wrote. Claude is told the rest (`[sticker]`, `[video]`, `[audio]`) is not something it can see, and a remark of its own is skipped when the conversation turns on one of those. About a thousand tokens per photo.
+
 ### Removed
 
 - The GTA VI countdown, now that the game is out: `!vi` (alias `gta6`, `-e` for Ecuador's midnight), the card it drew (`services/gta_card.py`), the messages it sent on its own (`services/gta_countdown.py`, `countdown_states`) and the Instagram story published with each of them (`services/instagram.py`). Their settings go too (`GTA_ARTWORK_DIR`, `GTA_COVER_FILE`, `INSTAGRAM_*`, `IMGBB_API_KEY`); an `.env` that still has them starts fine, they are ignored. So does the image a proactive alert could carry (`pending_alerts.image`), which only the countdown used. The tables and the column stay in existing databases, unused.

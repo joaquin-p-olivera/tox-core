@@ -317,7 +317,7 @@ def test_the_notes_are_asked_for_in_the_system_prompt_or_not_at_all(settings):
     assert person_memory.ASK not in asked, "nothing is asked for by default"
 
     seen = {}
-    monkey = lambda question, prompt, budget, timeout, s: seen.setdefault("prompt", prompt) or claude_runner.ClaudeResult("ok", None, None)
+    monkey = lambda question, prompt, budget, timeout, s, **k: seen.setdefault("prompt", prompt) or claude_runner.ClaudeResult("ok", None, None)
     original = claude_runner._chat_only
     claude_runner._chat_only = monkey
     try:
@@ -373,7 +373,7 @@ def test_the_admins_own_questions_are_learned_from_in_a_group(client, db_session
                         sessionmaker(bind=db_session.get_bind(), autoflush=False, expire_on_commit=False))
     seen = {}
 
-    def fake_execute(question, session_id, settings_, tone=None, learn=False):
+    def fake_execute(question, session_id, settings_, tone=None, learn=False, **k):
         seen["learn"] = learn
         return claude_runner.ClaudeResult("Ahí va.\n[memoria global] Joaquín: vive en Salto", None, None)
 

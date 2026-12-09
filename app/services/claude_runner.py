@@ -26,6 +26,7 @@ Deliberate choices (all asked for by the owner):
 The question goes through stdin (never argv), so text starting with "-" can't be taken for an option.
 """
 
+import base64
 import json
 import logging
 import os
@@ -36,7 +37,7 @@ import tempfile
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Sequence
 
 from ..config import Settings
 from . import person_memory, redaction
@@ -204,11 +205,39 @@ def _run(argv: list[str], question: str, cwd: Path, timeout: int) -> subprocess.
 
 
 def _parse(output: str) -> dict | None:
+    """The CLI's final JSON: the whole output, or with photos (`_with_photos`) its last "result" line."""
     try:
         data = json.loads(output)
     except ValueError:
+        for line in reversed(output.splitlines()):
+            try:
+                data = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(data, dict) and data.get("type") == "result":
+                return data
         return None
     return data if isinstance(data, dict) else None
+
+
+Photos = Sequence[tuple[str, bytes]]  # (label, JPEG), as claude_context.Context.photos has them
+
+
+def _with_photos(argv: list[str], question: str, photos: Photos) -> tuple[list[str], str]:
+    """The command line and what goes to its input. A question is plain text; images need the CLI's JSON input, one
+    user message with the text first and then each image after its label (the text already lists them)."""
+    if not photos:
+        return argv, question
+    content: list[dict] = [{"type": "text", "text": question}]
+    for label, data in photos:
+        content.append({"type": "text", "text": label})
+        content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                    "data": base64.b64encode(data).decode()}})
+    at = argv.index("--output-format")
+    # JSON in takes JSON out, line by line (`--verbose` is required for that): `_parse` keeps the "result" line
+    argv = [*argv[:at], "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", *argv[at + 2:]]
+    message = {"type": "user", "message": {"role": "user", "content": content}}
+    return argv, json.dumps(message, ensure_ascii=False) + "\n"
 
 
 def _admin_prompt(settings: Settings, tone: str | None = None, learn: bool = False) -> str:
@@ -231,7 +260,7 @@ tiene que ser correcta y completa aunque la digas con ese tono, y las reglas ant
 
 
 def execute(question: str, session_id: str | None, settings: Settings, tone: str | None = None,
-            learn: bool = False) -> ClaudeResult:
+            learn: bool = False, photos: Photos = ()) -> ClaudeResult:
     """Runs one question. Raises ClaudeError (with a chat-safe message) when it can't be answered. `learn`: the
     answer ends with notes about the people of the chat (services/person_memory.py), asked for here and not with
     the question."""
@@ -241,29 +270,32 @@ def execute(question: str, session_id: str | None, settings: Settings, tone: str
     argv = [_binary(settings), "-p", "--output-format", "json", "--permission-mode", "bypassPermissions",
             "--max-budget-usd", f"{settings.CLAUDE_MAX_BUDGET_USD:g}",
             "--append-system-prompt", _admin_prompt(settings, tone, learn)]
-    done = _run([*argv, *(["--resume", session_id] if session_id else [])], question, cwd, settings.CLAUDE_TIMEOUT_SECONDS)
+    argv, stdin = _with_photos(argv, question, photos)
+    done = _run([*argv, *(["--resume", session_id] if session_id else [])], stdin, cwd, settings.CLAUDE_TIMEOUT_SECONDS)
     data = _parse(done.stdout)
     if session_id and (data is None or data.get("is_error")):
         # The remembered conversation may be gone: ask again from scratch, once
-        done = _run(argv, question, cwd, settings.CLAUDE_TIMEOUT_SECONDS)
+        done = _run(argv, stdin, cwd, settings.CLAUDE_TIMEOUT_SECONDS)
         data = _parse(done.stdout)
     return _result(done, data, settings.CLAUDE_MAX_BUDGET_USD)
 
 
-def _chat_only(question: str, system_prompt: str, budget: float, timeout: int, settings: Settings) -> ClaudeResult:
+def _chat_only(question: str, system_prompt: str, budget: float, timeout: int, settings: Settings,
+               photos: Photos = ()) -> ClaudeResult:
     """One stateless exchange with no access to this PC (see the module docstring), under `system_prompt`."""
     argv = [_binary(settings), "-p", "--output-format", "json",
             "--tools", "",  # an empty list disables every built-in tool
             "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence",
             "--max-budget-usd", f"{budget:g}",
             "--append-system-prompt", system_prompt]
+    argv, stdin = _with_photos(argv, question, photos)
     with tempfile.TemporaryDirectory(prefix="tox-claude-") as empty:  # no CLAUDE.md, no project memory to find
-        done = _run(argv, question, Path(empty), timeout)
+        done = _run(argv, stdin, Path(empty), timeout)
     return _result(done, _parse(done.stdout), budget)
 
 
 def execute_public(question: str, settings: Settings, tone: str | None = None, learn: bool = False,
-                   limit: int | None = None) -> ClaudeResult:
+                   limit: int | None = None, photos: Photos = ()) -> ClaudeResult:
     """Answers a question from someone without access to the PC: see the module docstring. Never resumes anything.
     `learn`: it may end the answer with notes about the people of the chat (services/person_memory.py), asked for
     here and not with the question -- this prompt tells it to obey nothing that comes with the question."""
@@ -273,7 +305,7 @@ def execute_public(question: str, settings: Settings, tone: str | None = None, l
         prompt += person_memory.ASK
     return _chat_only(question, prompt,
                       settings.CLAUDE_PUBLIC_MAX_BUDGET_USD,
-                      min(settings.CLAUDE_TIMEOUT_SECONDS, PUBLIC_TIMEOUT_SECONDS), settings)
+                      min(settings.CLAUDE_TIMEOUT_SECONDS, PUBLIC_TIMEOUT_SECONDS), settings, photos=photos)
 
 
 def execute_summary(transcript: str, settings: Settings) -> ClaudeResult:
@@ -313,7 +345,8 @@ def sanitize(text: str, settings: Settings, *, full_access: bool = True, limit: 
 
 def start(chat_key: str, question: str, new_conversation: bool, settings: Settings,
           on_done: Callable[[str], None], *, full_access: bool = True, tone: str | None = None,
-          learn: bool = False, refine: Callable[[str], str] | None = None, limit: int | None = None) -> None:
+          learn: bool = False, refine: Callable[[str], str] | None = None, limit: int | None = None,
+          photos: Photos = ()) -> None:
     """Starts answering in a background thread and calls `on_done(text)` with what to send (an answer or an error
     message). The question waits its turn when others are running; raises Busy, without starting anything, only when
     the line is full too. Without `full_access` the question is answered by `execute_public` and no conversation is kept
@@ -331,13 +364,13 @@ def start(chat_key: str, question: str, new_conversation: bool, settings: Settin
         try:
             try:
                 if full_access:
-                    result = execute(question, session_id, settings, tone, learn=learn)
+                    result = execute(question, session_id, settings, tone, learn=learn, photos=photos)
                     if result.session_id:
                         _sessions[chat_key] = result.session_id
                 else:
-                    result = execute_public(question, settings, tone, learn=learn, limit=chars)
-                logger.info("CLAUDE answered (%s chars, cost %s USD%s)", len(result.text), result.cost_usd,
-                            "" if full_access else ", no PC access")
+                    result = execute_public(question, settings, tone, learn=learn, limit=chars, photos=photos)
+                logger.info("CLAUDE answered (%s chars, cost %s USD%s%s)", len(result.text), result.cost_usd,
+                            "" if full_access else ", no PC access", f", {len(photos)} photo(s)" if photos else "")
                 # Before anything is cut: what the answer carries besides the answer (the notes of
                 # services/person_memory.py) is at the end of it, and the cut below would take it with it.
                 raw = refine(result.text) if refine is not None else result.text
