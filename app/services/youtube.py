@@ -1,4 +1,5 @@
-"""!yt / !ytm: the video or the audio of a YouTube link, sent into the chat.
+"""!yt / !ytm: the video or the audio of a YouTube link, sent into the chat. Given words instead of a link, the
+first video YouTube finds for them (`search`).
 
 Nothing is kept on this machine. yt-dlp writes into a temp folder inside `YT_WORK_DIR` (`/dev/shm`, which is RAM,
 so the disk is never touched), the bytes are read out of it and the folder is deleted in a `finally` before the
@@ -45,6 +46,8 @@ MIN_AUDIO_KBPS = 48  # under this, music sounds like a phone call
 # H.264 video and AAC audio go into an mp4 as they are (a VP9 or AV1 stream would have to be transcoded).
 H264 = "avc1"
 AAC = "mp4a"
+SEARCH_RESULTS = 5  # how many of YouTube's results `search` looks through for one short enough to send
+SEARCH_MAX_CHARS = 200
 
 _slot = threading.BoundedSemaphore(1)
 
@@ -175,6 +178,34 @@ def _metadata(url: str, timeout: int) -> dict:
         return json.loads(done.stdout)
     except json.JSONDecodeError as error:
         raise YoutubeError("No pude leer la información de ese video.") from error
+
+
+def search(query: str, settings: Settings) -> str:
+    """The link of the first video YouTube finds for `query` that `fetch` would send: not a live, and no longer than
+    `YT_MAX_DURATION_SECONDS`. Only the results' list is read (`--flat-playlist`), which takes a couple of seconds;
+    the first one that fits is taken rather than the very first, so asking for a song does not end in "that video is
+    too long" because the top hit was an hour-long compilation. Raises YoutubeError with the message the chat gets."""
+    query = " ".join(query.split())[:SEARCH_MAX_CHARS]
+    # "ytsearchN:" in front is what makes this a search, and also why the text can never be read as an option
+    done = _run(["--flat-playlist", "-J", f"ytsearch{SEARCH_RESULTS}:{query}"], settings.YT_TIMEOUT_SECONDS)
+    if done.returncode != 0:
+        logger.warning("yt-dlp could not search %r: %s", query, done.stderr.strip()[:400])
+        raise YoutubeError("No pude buscar en YouTube.")
+    try:
+        entries = json.loads(done.stdout).get("entries") or []
+    except json.JSONDecodeError as error:
+        raise YoutubeError("No pude leer lo que encontró YouTube.") from error
+    limit = settings.YT_MAX_DURATION_SECONDS
+    for entry in entries:
+        duration, video_id = entry.get("duration"), entry.get("id") or ""
+        if entry.get("live_status") in ("is_live", "is_upcoming") or not duration or duration > limit:
+            continue
+        link = link_in(f"https://www.youtube.com/watch?v={video_id}")
+        if link:
+            return link
+    if entries:
+        raise YoutubeError(f"No encontré ningún video de hasta {mmss(limit)} para «{query}».")
+    raise YoutubeError(f"No encontré nada en YouTube para «{query}».")
 
 
 def _work_dir(settings: Settings) -> Path | None:

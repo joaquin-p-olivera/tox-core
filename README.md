@@ -149,8 +149,8 @@ Everything the chat sees is in Spanish (command names included). Code, docs and 
 | `hash <md5\|sha1\|sha256\|sha512> <texto>` |                        | Hash of a text                                            |
 | `sticker <texto>`                      |                            | Generates a meme-style sticker with the given text, or from a picture (sent with `!sticker` as caption, or replied to) |
 | `foto`                                 | `imagen`                   | Turns a sticker into a photo (reply to the sticker with `!foto`) |
-| `yt <link>`                            |                            | Sends the video of a YouTube link (up to 8 minutes; also works replying to a message with the link) |
-| `ytm <link>`                           |                            | The same, as audio only                                   |
+| `yt <link o búsqueda>`                 |                            | Sends the video of a YouTube link, or the first one found for the words given (up to 8 minutes; also works replying to a message with the link) |
+| `ytm <link o búsqueda>`                |                            | The same, as audio only                                   |
 | `qr <texto o link>`                    |                            | A QR code image of the text or link                       |
 | `recordar <HH:MM> <qué>`               |                            | Reminds you (tagging you, in the same chat) at that time: today if still ahead, else tomorrow (see below) |
 | `claude [-n] [-t] <pregunta>`          |                            | Asks Claude: admins get full access in `~/dev`, everybody else a chat with no access to the PC; a ⏳ reaction first, then the answer (see below). Replying to a message of the bot asks it too, with no command |
@@ -289,7 +289,9 @@ cannot drift apart.
 
 `!yt <link>` sends the video of a YouTube link into the chat and `!ytm <link>` sends only the audio. The link can
 also be in the message being replied to, which is how it usually arrives: somebody pastes it, somebody else asks
-for it. Both answer with a ⏳ and send the file when it is there (the job system `!claude` uses).
+for it. Words instead of a link (`!yt más allá de todo luis miguel`) are searched for: the first of YouTube's top
+five results that is not a live and fits the duration limit is sent, with its link under the title so the chat can
+tell which one it got. Both answer with a ⏳ and send the file when it is there (the job system `!claude` uses).
 
 - **Nothing is kept on this machine.** yt-dlp writes into a temp folder inside `YT_WORK_DIR` (`/dev/shm`, which is
   RAM, so the disk is never touched), the bytes are read out of it and the folder is deleted before the reply is
