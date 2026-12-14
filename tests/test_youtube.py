@@ -138,11 +138,52 @@ def test_a_link_that_is_not_youtube_never_runs_yt_dlp(monkeypatch):
         youtube.fetch("https://vimeo.com/1", Settings(_env_file=None, API_KEY="k"), audio_only=True)
 
 
+def test_search_takes_the_first_result_that_could_be_sent(monkeypatch):
+    import json
+
+    entries = [{"id": "aaaaaaaaaaa", "duration": 3600}, {"id": "bbbbbbbbbbb", "duration": 60, "live_status": "is_live"},
+               {"id": "ccccccccccc", "duration": None}, {"id": "ddddddddddd", "duration": 246}]
+    ran: list[list[str]] = []
+
+    def fake_run(args, timeout):
+        ran.append(args)
+
+        class Done:
+            returncode = 0
+            stdout = json.dumps({"entries": entries})
+            stderr = ""
+        return Done()
+
+    monkeypatch.setattr(youtube, "_run", fake_run)
+    settings = Settings(_env_file=None, API_KEY="k")
+    assert youtube.search("  más allá   de todo ", settings) == "https://www.youtube.com/watch?v=ddddddddddd"
+    assert ran[0][-1] == "ytsearch5:más allá de todo"
+    entries = entries[:3]
+    with pytest.raises(youtube.YoutubeError, match="ningún video de hasta 8:00"):
+        youtube.search("largo", settings)
+    entries = []
+    with pytest.raises(youtube.YoutubeError, match="No encontré nada"):
+        youtube.search("nada", settings)
+
+
 # --- the commands ---
 
 def test_yt_without_a_link_says_how_to_use_it(send):
     assert send("!yt")[0].startswith("Pasame un link de YouTube")
-    assert send("!ytm hola")[0].startswith("Pasame un link de YouTube")
+    assert send("!ytm   ")[0].startswith("Pasame un link de YouTube")
+
+
+def test_words_are_searched_and_the_link_goes_under_the_title(send, monkeypatch):
+    searched: list[str] = []
+    monkeypatch.setattr(youtube, "search", lambda query, settings: searched.append(query) or
+                        "https://www.youtube.com/watch?v=rmvqtRXT_1w")
+    monkeypatch.setattr(youtube, "fetch", lambda url, settings, *, audio_only: youtube.Media(
+        data=b"mp4", mimetype="video/mp4", title="Más Allá De Todo", duration=246, quality="360p"))
+    # The words win over a link in the message being replied to: they are what was just asked
+    send("!yt Más allá de todo Luis Miguel", quoted={"text": "https://youtu.be/dQw4w9WgXcQ", "is_bot": False})
+    replies = _job_replies(send)
+    assert searched == ["Más allá de todo Luis Miguel"]
+    assert replies[2]["text"] == "🎬 Más Allá De Todo (4:06 · 360p)\nhttps://www.youtube.com/watch?v=rmvqtRXT_1w"
 
 
 def test_yt_answers_with_a_job_and_sends_the_video(send, monkeypatch):
