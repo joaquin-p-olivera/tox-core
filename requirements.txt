@@ -1,12 +1,12 @@
-fastapi==0.165.1
-uvicorn[standard]==0.55.0
-SQLAlchemy==2.1.9
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
+SQLAlchemy==2.1.10
 pydantic==2.14.4
 pydantic-settings==2.16.4
 httpx==0.29.0
 Pillow==13.0.0
 edge-tts==7.4.2
 cachetools==8.0.5
-playwright==1.65.3
+playwright==1.66.0
 qrcode==8.2
-yt-dlp==2026.11.23
+yt-dlp==2026.12.6
